@@ -1,0 +1,233 @@
+{
+  "$schema": "https://sing-box.sagernet.org/schema.json",
+  "log": {
+    "level": "info",
+    "timestamp": true
+  },
+  "http_clients": [
+    {
+      "tag": "direct-client",
+      "disable_version_fallback": true
+    }
+  ],
+  "experimental": {
+    "cache_file": {
+      "enabled": true,
+      "store_dns": true
+    }
+  },
+  "dns": {
+    "servers": [
+      {
+        "type": "dhcp",
+        "tag": "dhcp"
+      },
+      {
+        "type": "udp",
+        "tag": "aliyun-dns",
+        "server": "dns.alidns.com",
+        "domain_resolver": "hosts"
+      },
+      {
+        "type": "https",
+        "tag": "cloudflare-dns",
+        "server": "cloudflare-dns.com",
+        "domain_resolver": "hosts",
+        "detour": "proxy-out"
+      },
+      {
+        "type": "https",
+        "tag": "google-dns",
+        "server": "dns.google",
+        "domain_resolver": "hosts",
+        "detour": "proxy-out"
+      },
+      {
+        "type": "hosts",
+        "tag": "hosts",
+        "predefined": {
+          "dns.alidns.com": [
+            "223.5.5.5",
+            "2400:3200::1",
+            "223.6.6.6",
+            "2400:3200:baba::1"
+          ],
+          "cloudflare-dns.com": [
+            "1.1.1.1",
+            "2606:4700:4700::1111",
+            "1.0.0.1",
+            "2606:4700:4700::1001"
+          ],
+          "dns.google": [
+            "8.8.8.8",
+            "2001:4860:4860::8888",
+            "8.8.4.4",
+            "2001:4860:4860::8844"
+          ]
+        }
+      }
+    ],
+    "rules": [
+      {
+        "preferred_by": "hosts",
+        "server": "hosts"
+      },
+      {
+        "domain_suffix": ".local",
+        "action": "predefined",
+        "rcode": "NXDOMAIN"
+      },
+      {
+        "rule_set": "geosite-private",
+        "server": "dhcp",
+        "timeout": "1s"
+      },
+      {
+        "rule_set": "geosite-category-ads",
+        "action": "predefined",
+        "rcode": "NXDOMAIN"
+      },
+      {
+        "rule_set": "geosite-geolocation-cn",
+        "server": "aliyun-dns"
+      },
+      {
+        "rule_set": "geosite-geolocation-!cn",
+        "server": "cloudflare-dns"
+      },
+      {
+        "action": "evaluate",
+        "server": "aliyun-dns"
+      },
+      {
+        "match_response": true,
+        "rule_set": "geoip-cn",
+        "action": "respond"
+      }
+    ],
+    "final": "google-dns",
+    "strategy": "prefer_ipv4",
+    "cache_capacity": 8192,
+    "optimistic": {
+      "enabled": true,
+      "timeout": "1h"
+    },
+    "timeout": "3s",
+    "reverse_mapping": true
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "address": [
+        "10.100.1.1/30",
+        "fdfe:dcba:9876::1/126"
+      ],
+      "mtu": 1500,
+      "dns_mode": "hijack",
+      "auto_route": true,
+      "auto_redirect": true,
+      "multi_queue": true,
+      "exclude_mptcp": true,
+      "strict_route": true,
+      "route_exclude_address": [
+        "0.0.0.0/8",
+        "10.0.0.0/8",
+        "100.64.0.0/10",
+        "127.0.0.0/8",
+        "169.254.0.0/16",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "224.0.0.0/4",
+        "240.0.0.0/4",
+        "::1/128",
+        "fc00::/7",
+        "ff00::/8",
+        "fe80::/10"
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "inbound": "tun-in",
+        "action": "sniff"
+      },
+      {
+        "rule_set": "geosite-category-ads",
+        "action": "reject",
+        "no_drop": true
+      },
+      {
+        "rule_set": "geosite-geolocation-cn",
+        "outbound": "direct-out"
+      },
+      {
+        "rule_set": "geosite-geolocation-!cn",
+        "outbound": "proxy-out"
+      },
+      {
+        "rule_set": "geoip-cn",
+        "outbound": "direct-out"
+      }
+    ],
+    "rule_set": [
+      {
+        "type": "remote",
+        "tag": [
+          "geosite-private",
+          "geosite-category-ads",
+          "geosite-geolocation-cn",
+          "geosite-geolocation-!cn"
+        ],
+        "format": "binary",
+        "url": "https://v4.gh-proxy.org/https://github.com/SagerNet/sing-geosite/blob/rule-set/{tag}.srs"
+      },
+      {
+        "type": "remote",
+        "tag": "geoip-cn",
+        "format": "binary",
+        "url": "https://v4.gh-proxy.org/https://github.com/SagerNet/sing-geoip/blob/rule-set/geoip-cn.srs"
+      }
+    ],
+    "final": "proxy-out",
+    "auto_detect_interface": true,
+    "default_http_client": "direct-client",
+    "default_domain_resolver": "aliyun-dns"
+  },
+  "outbounds": [
+    {
+      "type": "direct",
+      "tag": "direct-out"
+    },
+    {
+      "type": "selector",
+      "tag": "proxy-out",
+      "outbounds": [
+        "proxy-example-out"
+      ],
+      "default": "proxy-example-out",
+      "interrupt_exist_connections": false
+    },
+    {
+      "type": "urltest",
+      "tag": "proxy-example-out",
+      "outbounds": [],
+      "interrupt_exist_connections": false
+    }
+  ],
+  "services": [
+    {
+      "type": "api",
+      "tag": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9090,
+      "dashboard": {
+        "enabled": true,
+        "download_url": "https://v4.gh-proxy.org/https://github.com/SagerNet/sing-box-dashboard/archive/refs/heads/gh-pages.zip",
+        "http_client": "direct-client",
+        "update_interval": "7d"
+      }
+    }
+  ]
+}
