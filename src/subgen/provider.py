@@ -34,12 +34,12 @@ class Provider:
 
 
     def filter_by_pattern(self, subscription: list[str]) -> list[tuple[str, str]]:
-        invalid_subscription = []
+        valid_subscription = []
         for sub_link in subscription:
             link, title = sub_link.split('#')
             if self.pattern.match(title := unquote(title)):
-                invalid_subscription.append((title, link))
-        return invalid_subscription
+                valid_subscription.append((title, link))
+        return valid_subscription
 
 
     def __repr__(self) -> str:
