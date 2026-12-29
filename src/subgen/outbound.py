@@ -17,6 +17,7 @@ class UrltestOutbound(BaseOutbound):
 
 class SelectorOutbound(UrltestOutbound):
     type: str = 'selector'
+    tag: str = 'proxy-out'
     default: str
 
 
@@ -41,6 +42,14 @@ def parse_query(url_split_result):
 
 def create_direct_outbound():
     return BaseOutbound(type='direct', tag='direct-out')
+
+
+def create_urltest_outbound(tag: str) -> UrltestOutbound:
+    return UrltestOutbound(tag=tag)
+
+
+def create_selector_outbound(default: str) -> SelectorOutbound:
+    return SelectorOutbound(default=default)
 
 
 def create_outbound(title: str, link: str) -> BaseOutbound:
