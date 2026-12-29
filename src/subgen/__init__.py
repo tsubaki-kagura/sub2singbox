@@ -1,2 +1,6 @@
+from .provider import select_provider
+
+
 def main() -> None:
-    print("Hello from sub2singbox!")
+    provider = select_provider() # 选择提供商
+    print(provider)
