@@ -3,8 +3,11 @@ from pathlib import Path
 from base64 import b64decode
 from urllib.parse import unquote
 
+from .outbound import create_outbound, create_direct_outbound
+
 import requests
 import re
+import json
 
 
 if not (sub_dir_path := Path('subscription')).exists():
@@ -40,6 +43,21 @@ class Provider:
             if self.pattern.match(title := unquote(title)):
                 valid_subscription[link] = title
         return [(title, link) for link, title in valid_subscription.items()]
+
+
+    def parse_subscription(self, subscription: list[tuple[str, str]]):
+        print('解析订阅中...')
+        (outbounds := [create_direct_outbound()]).extend([
+            create_outbound(title, link)
+            for title, link in subscription
+        ])
+        sub_file_path = sub_dir_path / f'{self.title}.json'
+        with open(sub_file_path, 'w', encoding='utf-8') as sub_file:
+            json.dump([
+                outbound.model_dump(exclude_none=True)
+                for outbound in outbounds
+            ], sub_file, ensure_ascii=False, indent=2)
+        print(f'解析成功, 已将配置写入: {sub_file_path}')
 
 
     def __repr__(self) -> str:
