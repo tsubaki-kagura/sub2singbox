@@ -28,18 +28,18 @@ class Provider:
             print(f'获取成功, 已将订阅保存至: {sub_file_path}')
         print('加载订阅中...')
         sub_text = sub_file_path.read_text(encoding='utf-8')
-        subscription = self.filter_by_pattern(sub_text.split())
+        subscription = self.filter_by_pattern_and_dedupe(sub_text.split())
         print('加载成功')
         return subscription
 
 
-    def filter_by_pattern(self, subscription: list[str]) -> list[tuple[str, str]]:
-        valid_subscription = []
+    def filter_by_pattern_and_dedupe(self, subscription: list[str]) -> list[tuple[str, str]]:
+        valid_subscription = {}
         for sub_link in subscription:
             link, title = sub_link.split('#')
             if self.pattern.match(title := unquote(title)):
-                valid_subscription.append((title, link))
-        return valid_subscription
+                valid_subscription[link] = title
+        return [(title, link) for link, title in valid_subscription.items()]
 
 
     def __repr__(self) -> str:
