@@ -95,3 +95,13 @@ def create_outbound(title: str, link: str) -> BaseOutbound:
         case _:
             print(f'暂未支持 {result.scheme} 协议')
     return create_direct_outbound()
+
+
+outbound_tag_mapping = {
+    '香港': 'proxy-hk-out',
+    '新加坡': 'proxy-sg-out',
+    '日本': 'proxy-jp-out',
+    '美国': 'proxy-us-out',
+    '英国伦敦': 'proxy-uk-out',
+    '台湾': 'proxy-tw-out'
+}

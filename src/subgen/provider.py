@@ -9,6 +9,7 @@ from .outbound import (
     create_direct_outbound,
     create_urltest_outbound,
     create_selector_outbound,
+    outbound_tag_mapping,
 )
 
 import requests
@@ -20,6 +21,7 @@ import random
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Provider:
     sub_dir_path: ClassVar[Path] = Path('subscription')
+    config_file_path: ClassVar[Path] = Path('templates/config.json')
 
     title: str
     dashboard: str
@@ -70,7 +72,7 @@ class Provider:
         print('解析订阅中...')
         outbounds, selector_outbound_tags = [create_direct_outbound()], []
         for region, title_and_link in subscription.items():
-            urltest_outbound = create_urltest_outbound(region)
+            urltest_outbound = create_urltest_outbound(outbound_tag_mapping[region])
             outbounds.append(urltest_outbound)
             selector_outbound_tags.append(urltest_outbound.tag)
             for title, link in title_and_link.items():
@@ -82,10 +84,13 @@ class Provider:
         outbounds.append(selector_outbound)
         sub_file_path = Provider.sub_dir_path / f'{self.title}.json'
         with open(sub_file_path, 'w', encoding='utf-8') as sub_file:
-            json.dump([
-                outbound.model_dump(exclude_none=True)
-                for outbound in outbounds
-            ], sub_file, ensure_ascii=False, indent=2)
+            with open(Provider.config_file_path, encoding='utf-8') as config_file:
+                config = json.load(config_file)
+                config['outbounds'] = [
+                    outbound.model_dump(exclude_none=True)
+                    for outbound in outbounds
+                ]
+                json.dump(config, sub_file, ensure_ascii=False, indent=2)
         print(f'解析成功, 已将配置写入: {sub_file_path}')
 
 

@@ -201,19 +201,8 @@
       "tag": "direct-out"
     },
     {
-      "type": "selector",
-      "tag": "proxy-out",
-      "outbounds": [
-        "proxy-example-out"
-      ],
-      "default": "proxy-example-out",
-      "interrupt_exist_connections": false
-    },
-    {
-      "type": "urltest",
-      "tag": "proxy-example-out",
-      "outbounds": [],
-      "interrupt_exist_connections": false
+      "type": "direct",
+      "tag": "proxy-out"
     }
   ],
   "services": [
