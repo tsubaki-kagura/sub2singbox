@@ -5,13 +5,14 @@
 ## 功能
 
 - 交互式选择支持的订阅提供商
-- 自动获取并缓存 Base64 编码的订阅内容（缓存至 `subscription/<提供商>.raw`）
+- 自动获取并缓存 Base64 编码的订阅内容（默认缓存至 `subscriptions/<提供商>.raw`）
 - 按节点标题中的地区信息过滤、分组并去重
 - 支持解析 VLESS 节点：
   - VLESS + TCP + Reality（`xtls-rprx-vision`）
   - VLESS + WebSocket + TLS
 - 为每个地区生成 `urltest` 出站，并汇总到 `proxy-out` 的 `selector` 出站
-- 基于 `templates/config.json` 生成完整的 sing-box 配置文件，输出到 `subscription/<提供商>.json`
+- 基于 `templates/config.json` 生成完整的 sing-box 配置文件，默认输出到 `subscriptions/<提供商>_config.json`
+- 支持通过 `.env` 文件配置订阅目录与配置模板路径
 
 ## 环境要求
 
@@ -24,6 +25,28 @@
 uv sync
 ```
 
+## 配置
+
+项目会通过 `python-dotenv` 自动加载根目录的 `.env` 文件。可先复制示例文件：
+
+```bash
+cp .env.example .env
+```
+
+支持的配置项：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `SUBSCRIPTIONS_DIRECTORY` | `subscriptions` | 订阅缓存和生成配置的输出目录 |
+| `SUBSCRIPTION_TEMPLATE_FILE` | `templates/config.json` | sing-box 配置模板路径 |
+
+```dotenv
+SUBSCRIPTIONS_DIRECTORY=subscriptions
+SUBSCRIPTION_TEMPLATE_FILE=templates/config.json
+```
+
+`.env` 已加入 `.gitignore`，不会被提交。
+
 ## 使用
 
 在项目根目录运行：
@@ -32,7 +55,7 @@ uv sync
 uv run subgen
 ```
 
-运行后按提示选择提供商编号；首次使用时会要求输入订阅链接，订阅会缓存在 `subscription/` 目录中：
+运行后按提示选择提供商编号；首次使用时会要求输入订阅链接，订阅会缓存在 `subscriptions/` 目录中：
 
 ```text
 支持的提供商:
@@ -40,19 +63,20 @@ uv run subgen
 请选择提供商编号: 1
 请输入良心云提供的订阅链接: https://example.com/subscription
 获取订阅中...
-获取成功, 已将订阅保存至: subscription\良心云.raw
+获取成功, 已将订阅保存至: subscriptions\良心云.raw
 加载订阅中...
 加载成功
 解析订阅中...
-解析成功, 已将配置写入: subscription\良心云.json
+解析成功, 已将配置写入: subscriptions\良心云_config.json
 ```
 
-生成的 `subscription/<提供商>.json` 是完整的 sing-box 配置，可复制或指定为 sing-box 的配置文件使用。`subscription/` 目录已在 `.gitignore` 中忽略，避免订阅链接和节点信息被提交。
+生成的 `subscriptions/<提供商>_config.json` 是完整的 sing-box 配置，可复制或指定为 sing-box 的配置文件使用。`subscriptions/` 目录已在 `.gitignore` 中忽略，避免订阅链接和节点信息被提交。
 
 ## 项目结构
 
 ```text
 .
+├── .env.example            # 环境变量配置示例
 ├── pyproject.toml          # 项目配置与依赖
 ├── templates/
 │   └── config.json         # sing-box 配置模板
@@ -60,8 +84,8 @@ uv run subgen
 │   ├── __init__.py         # CLI 入口
 │   ├── provider.py         # 订阅获取、过滤与配置生成
 │   ├── outbound.py         # 出站模型与节点链接解析
-│   └── config.py           # TLS / Reality / Transport 等配置模型
-└── subscription/           # 本地订阅缓存与生成结果（已忽略）
+│   └── config.py           # 环境配置与 TLS / Reality / Transport 等模型
+└── subscriptions/          # 本地订阅缓存与生成结果（已忽略）
 ```
 
 ## 支持的地区与出站标签
