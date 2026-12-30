@@ -4,6 +4,7 @@ from base64 import b64decode
 from urllib.parse import unquote
 from typing import ClassVar
 
+from .config import Config
 from .outbound import (
     create_outbound,
     create_direct_outbound,
@@ -28,6 +29,17 @@ class Provider:
     pattern: re.Pattern
 
 
+    # 加载订阅
+    def load_subscription(self) -> dict[str, dict[str, str]]:
+        if not (sub_file_path := Config.SUBSCRIPTIONS_DIRECTORY / f'{self.title}.raw').exists():
+            self.fetch_remote_subscription(sub_file_path)
+        print('加载订阅中...')
+        sub_text = sub_file_path.read_text(encoding='utf-8')
+        subscription = self.filter_and_dedupe(sub_text.split())
+        print('加载成功')
+        return subscription
+
+
     # 获取远程订阅
     def fetch_remote_subscription(self, sub_file_path: Path):
         sub_link = input(f'请输入{self.title}提供的订阅链接: ')
@@ -37,18 +49,6 @@ class Provider:
         }, timeout=(3, 10)).content
         sub_file_path.write_bytes(b64decode(raw_bytes))
         print(f'获取成功, 已将订阅保存至: {sub_file_path}')
-
-
-    # 加载订阅
-    def load_subscription(self) -> dict[str, dict[str, str]]:
-        sub_file_path = Provider.sub_dir_path / f'{self.title}.raw'
-        if not sub_file_path.exists():
-            self.fetch_remote_subscription(sub_file_path)
-        print('加载订阅中...')
-        sub_text = sub_file_path.read_text(encoding='utf-8')
-        subscription = self.filter_and_dedupe(sub_text.split())
-        print('加载成功')
-        return subscription
 
 
     # 过滤无效订阅并去除重复订阅
@@ -70,31 +70,31 @@ class Provider:
     # 解析订阅
     def parse_subscription(self, subscription: dict[str, dict[str, str]]):
         print('解析订阅中...')
-        outbounds, selector_outbound_tags = [create_direct_outbound()], []
+        outbounds, urltest_outbound_tags = [create_direct_outbound()], []
         for region, title_and_link in subscription.items():
             urltest_outbound = create_urltest_outbound(outbound_tag_mapping[region])
+            urltest_outbound_tags.append(urltest_outbound.tag)
             outbounds.append(urltest_outbound)
-            selector_outbound_tags.append(urltest_outbound.tag)
             for title, link in title_and_link.items():
                 outbound = create_outbound(title, link)
                 urltest_outbound.outbounds.append(outbound.tag)
                 outbounds.append(outbound)
-        selector_outbound = create_selector_outbound(random.choice(selector_outbound_tags))
-        selector_outbound.outbounds.extend(selector_outbound_tags)
+        selector_outbound = create_selector_outbound(random.choice(urltest_outbound_tags))
+        selector_outbound.outbounds.extend(urltest_outbound_tags)
         outbounds.append(selector_outbound)
-        sub_file_path = Provider.sub_dir_path / f'{self.title}.json'
+        sub_file_path = Config.SUBSCRIPTIONS_DIRECTORY / f'{self.title}_config.json'
         with open(sub_file_path, 'w', encoding='utf-8') as sub_file:
-            with open(Provider.config_file_path, encoding='utf-8') as config_file:
-                config = json.load(config_file)
-                config['outbounds'] = [
+            with open(Config.SUBSCRIPTION_TEMPLATE_FILE, encoding='utf-8') as template_file:
+                template = json.load(template_file)
+                template['outbounds'] = [
                     outbound.model_dump(exclude_none=True)
                     for outbound in outbounds
                 ]
-                json.dump(config, sub_file, ensure_ascii=False, indent=2)
+                json.dump(template, sub_file, ensure_ascii=False, indent=2)
         print(f'解析成功, 已将配置写入: {sub_file_path}')
 
 
-    # 生成配置
+    # 生成配置文件
     def generate_config(self):
         subscription = self.load_subscription()
         self.parse_subscription(subscription)
@@ -120,14 +120,15 @@ prompt = f'''
 请选择提供商编号: '''.lstrip()
 
 
+# 选择订阅提供商
 def select_provider() -> Provider:
+    if not Config.SUBSCRIPTIONS_DIRECTORY.exists():
+        Config.SUBSCRIPTIONS_DIRECTORY.mkdir(parents=True, exist_ok=True)
+        print(f'订阅缓存目录: {Config.SUBSCRIPTIONS_DIRECTORY} 已创建')
     try:
         number = int(input(prompt))
     except ValueError:
         exit('请输入正确的提供商编号')
     if number < 1 or number > len(providers):
         exit(f'没有编号为 {number} 的提供商')
-    provider = providers[number - 1]
-    if not Provider.sub_dir_path.exists():
-        Provider.sub_dir_path.mkdir(parents=True, exist_ok=True)
-    return provider
+    return providers[number - 1]

@@ -10,4 +10,9 @@ wheels/
 .venv
 
 # Subscriptions directory
-subscription/
+subscriptions/
+
+# Environment files
+.env
+.env.*
+!.env.example
