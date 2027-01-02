@@ -21,9 +21,6 @@ import random
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Provider:
-    sub_dir_path: ClassVar[Path] = Path('subscription')
-    config_file_path: ClassVar[Path] = Path('templates/config.json')
-
     title: str
     dashboard: str
     pattern: re.Pattern
@@ -31,7 +28,8 @@ class Provider:
 
     # 加载订阅
     def load_subscription(self) -> dict[str, dict[str, str]]:
-        if not (sub_file_path := Config.SUBSCRIPTIONS_DIRECTORY / f'{self.title}.raw').exists():
+        sub_file_path = Config.SUBSCRIPTIONS_DIRECTORY / f'{self.title}.raw'
+        if not sub_file_path.exists():
             self.fetch_remote_subscription(sub_file_path)
         print('加载订阅中...')
         sub_text = sub_file_path.read_text(encoding='utf-8')
@@ -82,15 +80,14 @@ class Provider:
         selector_outbound = create_selector_outbound(random.choice(urltest_outbound_tags))
         selector_outbound.outbounds.extend(urltest_outbound_tags)
         outbounds.append(selector_outbound)
-        sub_file_path = Config.SUBSCRIPTIONS_DIRECTORY / f'{self.title}_config.json'
+        sub_file_path = Config.SUBSCRIPTIONS_DIRECTORY / f'{self.title}.json'
         with open(sub_file_path, 'w', encoding='utf-8') as sub_file:
             with open(Config.SUBSCRIPTION_TEMPLATE_FILE, encoding='utf-8') as template_file:
-                template = json.load(template_file)
-                template['outbounds'] = [
+                (template := json.load(template_file))['outbounds'] = [
                     outbound.model_dump(exclude_none=True)
                     for outbound in outbounds
                 ]
-                json.dump(template, sub_file, ensure_ascii=False, indent=2)
+            json.dump(template, sub_file, ensure_ascii=False, indent=2)
         print(f'解析成功, 已将配置写入: {sub_file_path}')
 
 
